@@ -130,35 +130,32 @@ def parse_matches(session: Session, provider_id: int, dict_matches: list[dict],
     return matches
 
 
-def parse(league: str, start_date: Date | str = DEFAULT_SEASON_START,
+def parse(leagues: str | list[str], start_date: Date | str = DEFAULT_SEASON_START,
           end_date: Date | str = DEFAULT_SEASON_END) -> None:
+    league_list = [leagues] if isinstance(leagues, str) else list(leagues)
     start = to_date(start_date)
     end = to_date(end_date)
 
-    # 1. Request rozgrywek
-    dict_comp = _find_competition(fetch_competitions(), league)
-
-    # 2. Request klubow dla kraju rozgrywek
-    dict_clubs = fetch_country_clubs(dict_comp["country"]) if dict_comp.get("country") else []
-
-    # 3. Request meczy dla rozgrywek w zadanym zakresie dat
-    dict_matches = fetch_competition_matches(dict_comp["code"], start, end)
+    # 1. Jednorazowy request listy rozgrywek
+    all_competitions = fetch_competitions()
 
     with db.get_session() as session:
         with session.begin():
             provider = db.get_or_create_elo_provider(session, PROVIDER)
-            competition, country = parse_competition(session, provider.id, dict_comp)
-            name_to_slug = parse_clubs(session, provider.id, dict_clubs)
-            parse_matches(
-                session,
-                provider.id,
-                dict_matches,
-                name_to_slug,
-                competition_id=competition.id,
-                fallback_country_id=country.id if country is not None else None,
-            )
 
+            for league in league_list:
+                dict_comp = _find_competition(all_competitions, league)
+                dict_clubs = fetch_country_clubs(dict_comp["country"]) if dict_comp.get("country") else []
+                dict_matches = fetch_competition_matches(dict_comp["code"], start, end)
 
-def parsePremierLeague(start_date: Date | str = DEFAULT_SEASON_START,
-                       end_date: Date | str = DEFAULT_SEASON_END) -> None:
-    return parse("Premier League", start_date, end_date)
+                competition, country = parse_competition(session, provider.id, dict_comp)
+                name_to_slug = parse_clubs(session, provider.id, dict_clubs)
+                matches = parse_matches(
+                    session,
+                    provider.id,
+                    dict_matches,
+                    name_to_slug,
+                    competition_id=competition.id,
+                    fallback_country_id=country.id if country is not None else None,
+                )
+                print(f"[beyondelo] {competition.name} ({start}..{end}): mecze={len(matches)}")

@@ -62,8 +62,7 @@ def _ask_yes_no(prompt: str) -> bool:
 
 def match_teams(session: Session, provider_id: int, external_items: list[tuple[str, str]],
                 candidate_teams: list[Team], fk_country: int | None = None,
-                interactive: bool = True, max_attempts: int = 2,
-                provider_name: str = "nowy") -> dict[str, int | None]:
+                max_attempts: int = 2, provider_name: str = "nowy") -> dict[str, int | None]:
     result: dict[str, int | None] = {}
     used_team_ids = db.get_mapped_team_ids(session, provider_id)
     candidates_by_id = {team.id: team for team in candidate_teams}
@@ -103,15 +102,10 @@ def match_teams(session: Session, provider_id: int, external_items: list[tuple[s
         needs_fuzzy.append((ext_id, ext_name))
 
     # 3. Fuzzy matching z max 2 probami potwierdzenia w konsoli
-    if needs_fuzzy and interactive:
+    if needs_fuzzy:
         print(f"\n=== Dopasowywanie klubow: NOWY ({provider_name}) -> ISTNIEJACY (baza) ===")
 
     for ext_id, ext_name in needs_fuzzy:
-        if not interactive:
-            unmatched.append((ext_id, ext_name))
-            result[ext_id] = None
-            continue
-
         free_teams = [t for t in candidate_teams if t.id not in used_team_ids]
         proposals = _top_candidates(ext_name, free_teams, limit=max_attempts)
         matched_id = None
@@ -134,7 +128,7 @@ def match_teams(session: Session, provider_id: int, external_items: list[tuple[s
             result[ext_id] = None
 
     # 4. Reczne przypisanie po id z bazy (lub Enter = skip/None)
-    if unmatched and interactive:
+    if unmatched:
         remaining_db_teams = [t for t in candidate_teams if t.id not in used_team_ids]
         print("\n=== Pozostale niedopasowane druzyny w BAZIE ===")
         for team in remaining_db_teams:
@@ -171,7 +165,7 @@ def _rank_key(item: TeamRatingsData) -> float:
 
 def match_db_teams_to_external(session: Session, provider_id: int, db_teams: list[Team],
                                external_items: list[TeamRatingsData],
-                               interactive: bool = True, max_attempts: int = 2,
+                               max_attempts: int = 2,
                                provider_name: str = "nowy") -> dict[int, str | None]:
     result: dict[int, str | None] = {}
     items_by_id = {item.external_id: item for item in external_items}
@@ -207,15 +201,10 @@ def match_db_teams_to_external(session: Session, provider_id: int, db_teams: lis
 
     # 3. Niejednoznaczne (np. 3x Arsenal) lub fuzzy — maks. 2 proby w konsoli
     unmatched: list[Team] = []
-    if needs_prompt and interactive:
+    if needs_prompt:
         print(f"\n=== Dopasowywanie klubow: ISTNIEJACY (baza) -> NOWY ({provider_name}) ===")
 
     for team in needs_prompt:
-        if not interactive:
-            unmatched.append(team)
-            result[team.id] = None
-            continue
-
         free_items = [item for item in external_items if item.external_id not in used_ext_ids]
         scored = [
             (item, _name_similarity(team.name, item.external_name))
@@ -249,7 +238,7 @@ def match_db_teams_to_external(session: Session, provider_id: int, db_teams: lis
             result[team.id] = None
 
     # 4. Reczne podanie external_id dla niedopasowanych druzyn z bazy (Enter = pomin)
-    if unmatched and interactive:
+    if unmatched:
         print(f"\n=== Reczne mapowanie: BAZA -> podaj external_id ({provider_name}) lub Enter = pomin ===")
         for team in unmatched:
             while True:
