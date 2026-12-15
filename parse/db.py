@@ -17,9 +17,11 @@ from db.schemes import (
     Team,
     TeamElo,
 )
+from parse.utils import load_env
 
 
 def get_session() -> Session:
+    load_env()
     database_url = os.environ.get("DATABASE_URL")
     if not database_url:
         raise RuntimeError("Set DATABASE_URL before running the parser")
