@@ -1,10 +1,14 @@
-from parse.beyondELO import parse as beyond_parse
-from parse.clubELO import parse as clubelo_parse
-from parse.opta import parse as opta_parse
+from parse.parser import (
+    ALL_LEAGUES,
+    BUNDESLIGA,
+    EKSTRAKLASA,
+    LA_LIGA,
+    LIGUE_1,
+    PREMIER_LEAGUE,
+    SERIE_A,
+    TOP_5,
+    parse,
+)
 
 if __name__ == "__main__":
-    #beyond_parse.parsePremierLeague()
-    #clubelo_parse.parsePremierLeague()
-    opta_parse.parsePremierLeague()
-
-  
+    parse(PREMIER_LEAGUE, season="2025-2026")
